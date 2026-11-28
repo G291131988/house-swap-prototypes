@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>税务公务员跨省商调规划器</title>
+<style>
+  :root{
+    --bg:#0f1419; --card:#1a212b; --card2:#212b38; --line:#2c3744;
+    --txt:#e6edf3; --sub:#9aa7b4; --acc:#4ea1ff; --acc2:#3ddc97;
+    --red:#ff6b6b; --amber:#ffb454; --green:#3ddc97;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);
+    font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    line-height:1.6;padding:20px;max-width:880px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 4px}
+  .tag{color:var(--sub);font-size:13px;margin-bottom:20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+  .card h2{font-size:15px;margin:0 0 14px;color:var(--acc)}
+  label{display:block;font-size:12px;color:var(--sub);margin-bottom:5px}
+  input,select{width:100%;background:var(--card2);border:1px solid var(--line);color:var(--txt);border-radius:9px;padding:10px;font-size:14px}
+  input:focus,select:focus{outline:none;border-color:var(--acc)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:560px){.grid{grid-template-columns:1fr}}
+  .seg{display:flex;gap:8px;flex-wrap:wrap}
+  .seg button{flex:1;background:var(--card2);border:1px solid var(--line);color:var(--sub);border-radius:9px;padding:9px;font-size:13px;cursor:pointer;white-space:nowrap}
+  .seg button.on{background:var(--acc);color:#06121f;border-color:var(--acc);font-weight:600}
+  .btn{width:100%;background:var(--acc);color:#06121f;border:none;border-radius:10px;padding:13px;font-size:15px;font-weight:700;cursor:pointer;margin-top:14px}
+  .btn:hover{filter:brightness(1.08)}
+  .path{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px;border-left:4px solid var(--line)}
+  .path h3{margin:0 0 4px;font-size:15px}
+  .path .meta{font-size:12px;color:var(--sub);margin-bottom:8px}
+  .path .body{font-size:13px}
+  .path .body b{color:var(--txt)}
+  .rank{display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;background:var(--acc);color:#06121f;border-radius:50%;font-weight:700;font-size:12px;margin-right:8px}
+  .f-high{color:var(--green)} .f-mid{color:var(--amber)} .f-low{color:var(--red)}
+  .bar{height:6px;border-radius:4px;background:var(--line);margin-top:8px;overflow:hidden}
+  .bar>i{display:block;height:100%}
+  textarea{width:100%;height:200px;background:var(--card2);border:1px solid var(--line);color:var(--txt);border-radius:9px;padding:10px;font-size:12px;font-family:monospace}
+  .copy{background:var(--card2);border:1px solid var(--line);color:var(--acc);border-radius:8px;padding:7px 12px;font-size:12px;cursor:pointer;margin-top:8px}
+  .note{font-size:12px;color:var(--sub);margin-top:10px;background:#13202e;border:1px solid #29425c;border-radius:9px;padding:10px}
+</style>
+</head>
+<body>
+<h1>📋 税务公务员跨省商调规划器</h1>
+<div class="tag">贵州税务局 → 河南 · 自动排出四条路径可行性 + 每一步找谁 + 材料清单 · 数据全在本地</div>
+
+<div class="card">
+  <h2>① 基本情况</h2>
+  <div class="grid">
+    <div><label>当前单位</label><input value="贵州省税务局系统（垂直管理）" disabled></div>
+    <div><label>目标地</label><input value="河南省（回原籍）" disabled></div>
+    <div><label>职务级别</label>
+      <select id="lv">
+        <option value="1">科员 / 一般干部</option>
+        <option value="2">副科级</option>
+        <option value="3" selected>分局长 / 正科级</option>
+        <option value="4">处级及以上</option>
+      </select></div>
+    <div><label>工龄（年）</label><input id="yr" type="number" value="12"></div>
+    <div><label>河南是否有直系家人（父母/配偶在河南）</label>
+      <div class="seg" id="fam"><button data-v="1" class="on">有（父母在河南）</button><button data-v="0">无</button></div></div>
+    <div><label>是否愿意辞职重考 / 参加遴选</label>
+      <div class="seg" id="quit"><button data-v="1" class="on">愿意考虑</button><button data-v="0">不愿意</button></div></div>
+  </div>
+  <button class="btn" onclick="plan()">生成商调路径规划</button>
+</div>
+
+<div class="card" id="out" style="display:none">
+  <h2>② 路径可行性排序（按你的情况）</h2>
+  <div id="paths"></div>
+  <div class="note" id="note"></div>
+</div>
+
+<div class="card">
+  <h2>③ 一键生成「商调情况说明」模板（复制给领导/人事谈）</h2>
+  <button class="copy" onclick="copyDoc()">复制模板</button>
+  <textarea id="doc" readonly></textarea>
+</div>
+
+<script>
+let fam=1,quit=1;
+document.querySelectorAll('#fam button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#fam button').forEach(x=>x.classList.remove('on'));b.classList.add('on');fam=+b.dataset.v;});
+document.querySelectorAll('#quit button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#quit button').forEach(x=>x.classList.remove('on'));b.classList.add('on');quit=+b.dataset.v;});
+
+const LABEL={1:'科员/一般干部',2:'副科级',3:'分局长/正科级',4:'处级及以上'};
+
+function plan(){
+  const lv=+lv.value, yr=+yr.value;
+  // 四条路径 base 分(0-100)，按条件调整
+  let P=[
+    {id:'A',name:'路径A · 系统内商调（最正统）',base:38,
+     who:'贵州省税务局人事处 ↔ 河南省税务局人事处（需两边省级公务员主管部门互开商调函）',
+     mat:'《公务员转任审批表》、现实表现材料、近3年年度考核、编制职数证明、商调函',
+     time:'6–18 个月，关系+职数双驱动',
+     risk:'垂直系统跨省极难；分局长需河南有对应同级领导职数空缺，无坑则不可行'},
+    {id:'B',name:'路径B · 家庭/照顾父母原因商调',base:42,
+     who:'同上，但理由更正当：以"照顾河南父母/家庭团聚"为由申请',
+     mat:'在A基础上加：亲属关系证明、父母在豫居住/赡养证明、情况说明',
+     time:'6–18 个月',
+     risk:'仍需职数+两边同意；但"家庭原因"是最站得住的调动理由'},
+    {id:'C',name:'路径C · 辞职重考 / 公开遴选',base:30,
+     who:'本人 + 河南省公务员局 / 各地遴选公告',
+     mat:'辞职手续（注意服务期！）+ 报考/遴选报名材料',
+     time:'随考试周期，约 6–12 个月',
+     risk:'辞去领导岗风险大；服务期未满一般不得辞职，需先确认'},
+    {id:'D',name:'路径D · 人才回引政策',base:35,
+     who:'河南省委组织部 / 人社厅人才处',
+     mat:'依具体政策定，通常需学历、原单位证明、回引申请',
+     time:'政策窗口期不定',
+     risk:'覆盖面有限，需主动查河南近年"归雁/人才回引"类政策'}
+  ];
+  // 调整
+  P.forEach(p=>{
+    if(p.id==='B'){ p.score = fam? Math.min(92,p.base+45) : Math.max(15,p.base-25); }
+    if(p.id==='A'){ p.score = lv>=3? p.base-8 : p.base+4; } // 领导岗更难
+    if(p.id==='C'){ p.score = quit? Math.min(70,p.base+32) : 8; }
+    if(p.id==='D'){ p.score = p.base+5; }
+  });
+  P.sort((a,b)=>b.score-a.score);
+  const color=s=> s>=70?'f-high':s>=45?'f-mid':'f-low';
+  const word =s=> s>=70?'高':s>=45?'中':'低';
+  const html=P.map((p,i)=>{
+    const c=color(p.score);
+    return `<div class="path" style="border-left-color:var(--${c==='f-high'?'green':c==='f-mid'?'amber':'red'})">
+      <h3><span class="rank">${i+1}</span>${p.name}</h3>
+      <div class="meta">可行性：<span class="${c}">${word(p.score)}（${p.score}分）</span></div>
+      <div class="body">
+        <b>找谁：</b>${p.who}<br>
+        <b>要什么材料：</b>${p.mat}<br>
+        <b>时间线：</b>${p.time}<br>
+        <b>风险：</b>${p.risk}
+        <div class="bar"><i style="width:${p.score}%;background:var(--${c==='f-high'?'green':c==='f-mid'?'amber':'red'})"></i></div>
+      </div></div>`;
+  }).join('');
+  document.getElementById('out').style.display='block';
+  document.getElementById('paths').innerHTML=html;
+
+  let n=`核心结论：`;
+  if(fam) n+=`河南有父母，"家庭照顾原因"是最硬的理由（路径B排第一），务必先走这条；`;
+  else n+=`河南无直系家人，纯"系统内商调"最依赖关系和职数，难度最大；`;
+  if(quit) n+=`你愿意考虑辞职重考，路径C可作为保底，但先确认服务期是否已满。`;
+  else n+=`你不愿辞职，路径C基本关闭，主攻A/B/D。`;
+  n+=` 税务局是垂直管理，跨省调动你自己使不上劲，价值在"摸清真路径+找对决策人+备齐材料"。`;
+  document.getElementById('note').textContent=n;
+
+  // 模板
+  const top=P[0];
+  const doc=
+`【商调情况说明（模板）】
+本人现任贵州省税务系统${LABEL[lv]}职务，工龄 ${yr} 年。因${fam?'父母年迈在河南需就近照顾':'个人回原籍发展'}原因，申请商调至河南省税务系统工作。
+
+一、申请理由
+${fam?'1. 父母均在河南居住，年事已高需子女就近赡养照顾；':'1. 本人籍贯/家庭根基在河南，长期两地分居；'}
+2. 本人工作年限 ${yr} 年，年度考核均称职以上，具备转任资格条件。
+
+二、拟走路径
+优先路径：${top.name}
+补充路径：${P[1].name}、${P[2].name}
+
+三、需协调事项
+1. 恳请现单位（贵州）同意调出并出具《公务员转任审批表》；
+2. 恳请河南省税务局及人社主管部门协调接收编制与职数；
+3. 按《公务员法》第六十九条交流制度办理商调手续。
+
+四、随附材料
+现实表现材料、近3年考核表、编制职数证明${fam?'、亲属关系及赡养证明':''}等。
+
+（本模板由本地规划器生成，正式文本请按单位要求调整）`;
+  document.getElementById('doc').value=doc;
+}
+function copyDoc(){const t=document.getElementById('doc');t.select();document.execCommand('copy');
+  event.target.textContent='已复制 ✓';setTimeout(()=>event.target.textContent='复制模板',1500);}
+</script>
+</body>
+</html>

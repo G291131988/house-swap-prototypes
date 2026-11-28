@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>六盘水房产处置决策器</title>
+<style>
+  :root{
+    --bg:#0f1419; --card:#1a212b; --card2:#212b38; --line:#2c3744;
+    --txt:#e6edf3; --sub:#9aa7b4; --acc:#4ea1ff; --acc2:#3ddc97;
+    --red:#ff6b6b; --amber:#ffb454; --green:#3ddc97;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);
+    font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    line-height:1.6;padding:20px;max-width:880px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 4px}
+  .tag{color:var(--sub);font-size:13px;margin-bottom:20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:18px;margin-bottom:16px}
+  .card h2{font-size:15px;margin:0 0 14px;color:var(--acc)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:560px){.grid{grid-template-columns:1fr}}
+  label{display:block;font-size:12px;color:var(--sub);margin-bottom:5px}
+  input,select{width:100%;background:var(--card2);border:1px solid var(--line);
+    color:var(--txt);border-radius:9px;padding:10px;font-size:14px}
+  input:focus,select:focus{outline:none;border-color:var(--acc)}
+  .row{display:flex;gap:10px;align-items:center;margin-top:6px}
+  .seg{display:flex;gap:8px;flex-wrap:wrap}
+  .seg button{flex:1;background:var(--card2);border:1px solid var(--line);
+    color:var(--sub);border-radius:9px;padding:9px;font-size:13px;cursor:pointer}
+  .seg button.on{background:var(--acc);color:#06121f;border-color:var(--acc);font-weight:600}
+  .btn{width:100%;background:var(--acc);color:#06121f;border:none;border-radius:10px;
+    padding:13px;font-size:15px;font-weight:700;cursor:pointer;margin-top:14px}
+  .btn:hover{filter:brightness(1.08)}
+  .verdict{background:linear-gradient(135deg,#16324a,#13202e);border:1px solid #2b5b80;
+    border-radius:12px;padding:16px;margin-top:6px}
+  .verdict .big{font-size:18px;font-weight:700;color:var(--acc2);margin-bottom:6px}
+  .verdict .why{font-size:13px;color:var(--sub)}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:4px}
+  td{padding:8px 6px;border-bottom:1px solid var(--line)}
+  td:first-child{color:var(--sub)}
+  td:last-child{text-align:right;font-weight:600}
+  .neg{color:var(--red)} .pos{color:var(--green)} .warn{color:var(--amber)}
+  .ref{font-size:12px;color:var(--sub);margin-top:8px}
+  .check li{font-size:13px;margin-bottom:7px;list-style:none;padding-left:22px;position:relative}
+  .check li:before{content:"✓";position:absolute;left:0;color:var(--acc2);font-weight:700}
+  textarea{width:100%;height:150px;background:var(--card2);border:1px solid var(--line);
+    color:var(--txt);border-radius:9px;padding:10px;font-size:12px;font-family:monospace}
+  .copy{background:var(--card2);border:1px solid var(--line);color:var(--acc);
+    border-radius:8px;padding:7px 12px;font-size:12px;cursor:pointer;margin-top:8px}
+  .pill{display:inline-block;background:var(--card2);border:1px solid var(--line);
+    border-radius:20px;padding:3px 11px;font-size:12px;color:var(--sub);margin:2px}
+</style>
+</head>
+<body>
+<h1>🏠 六盘水房产处置决策器</h1>
+<div class="tag">输入你的真实数字，自动算出"卖 / 租 / 持有"哪个更划算 · 数据全在本地</div>
+
+<div class="card">
+  <h2>① 房子基本情况</h2>
+  <div class="grid">
+    <div><label>买入总价（万元）</label><input id="buy" type="number" value="50"></div>
+    <div><label>建筑面积（㎡）</label><input id="area" type="number" value="100"></div>
+    <div><label>当前市场单价（元/㎡，默认六盘水均价）</label><input id="cur" type="number" value="4800"></div>
+    <div><label>剩余贷款（万元）</label><input id="loan" type="number" value="20"></div>
+    <div><label>月供（元）</label><input id="pay" type="number" value="2200"></div>
+    <div><label>预计月租金（元，避暑房可填夏季价）</label><input id="rent" type="number" value="1200"></div>
+    <div><label>每月持有成本（物业+取暖等，元）</label><input id="hold" type="number" value="200"></div>
+    <div><label>是否急着用钱回河南？</label>
+      <div class="seg" id="urg">
+        <button data-v="0" class="on">不急，能等</button>
+        <button data-v="1">急，要回笼资金</button>
+      </div>
+    </div>
+  </div>
+  <button class="btn" onclick="calc()">算出处置方案</button>
+</div>
+
+<div class="card" id="out" style="display:none">
+  <h2>② 决策结果</h2>
+  <div class="verdict"><div class="big" id="vbig"></div><div class="why" id="vwhy"></div></div>
+  <table id="metrics"></table>
+  <div class="ref" id="refbar"></div>
+</div>
+
+<div class="card">
+  <h2>③ 六盘水各板块参考均价（2025 二手房，元/㎡）</h2>
+  <div>
+    <span class="pill">全市 ≈ 4826</span>
+    <span class="pill">钟山 ≈ 4537</span>
+    <span class="pill">双水 ≈ 3754</span>
+    <span class="pill">盘州 ≈ 4703</span>
+    <span class="pill">水城 ≈ 4271</span>
+    <span class="pill">六枝特 ≈ 4330</span>
+  </div>
+  <div class="ref">数据来源：安居客/58 同城 2025 二手房走势。判断：阴跌+有价无市，不是崩盘，难在"卖不上价、挂半年没人接"。</div>
+</div>
+
+<div class="card">
+  <h2>④ 避暑房营销清单（她没空，你帮她当销售）</h2>
+  <ul class="check">
+    <li>拍 8-12 张好照片：凉都气候牌、小区绿化/配套、户型采光、周边凉快实景</li>
+    <li>写文案钩子："重庆 40℃？六盘水 19℃ 的夏天，整套月租 xxx"</li>
+    <li>主攻渠道：小红书（避暑话题）、闲鱼（租房/二手房）、川渝湘"候鸟避暑"微信群、本地中介人脉</li>
+    <li>定价策略：比同小区挂牌价低 3-5% 快速出货；或按"夏季短租+冬季闲置"组合出租</li>
+    <li>强调卖点：凉都、高铁可达、物业费低、适合老人避暑</li>
+    <li>关键：挂"真实成交价"而非"心理价"，缩短成交周期就是少付月供</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h2>⑤ 一键生成「资产处置方案」（复制给她/自己看）</h2>
+  <button class="copy" onclick="copyDoc()">复制方案文本</button>
+  <textarea id="doc" readonly></textarea>
+</div>
+
+<script>
+let urgent=0;
+document.querySelectorAll('#urg button').forEach(b=>{
+  b.onclick=()=>{document.querySelectorAll('#urg button').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on');urgent=+b.dataset.v;}
+});
+
+function fmt(n){return n.toLocaleString('zh-CN',{maximumFractionDigits:2});}
+function calc(){
+  const buy=+buy.value, area=+area.value, cur=+cur.value, loan=+loan.value,
+        pay=+pay.value, rent=+rent.value, hold=+hold.value;
+  const curValue=cur*area/10000;            // 当前估值(万)
+  const buyUnit=buy*10000/area;             // 买入单价
+  const equity=curValue-loan;               // 卖出到手(万)
+  const loss=buy-equity;                    // 绝对亏损(万)
+  const lossRate=loss/buy*100;
+  const rentYield=rent*12/(curValue*10000)*100;
+  const netMonthly=rent-pay-hold;           // 月净现金流
+  const annualNet=netMonthly*12;
+
+  // 决策
+  let big,why,cls;
+  if(urgent){
+    const suggest=Math.max(cur*0.95, cur*(1-lossRate/100*0.5));
+    big='建议：尽快定价出货，回笼资金回河南';
+    why=`你急着用钱，持有=每月净流出 ¥${fmt(Math.abs(netMonthly))}。按当前估值低 5% 挂（≈¥${fmt(suggest)}/㎡）能缩短成交周期，少付月供就是少亏。预计割肉约 ¥${fmt(loss)}万（${lossRate.toFixed(1)}%）。`;
+    cls='warn';
+  }else{
+    if(netMonthly>=0){
+      big='建议：出租等回血，别割肉';
+      why=`月租能覆盖月供+持有（净现金流 +¥${fmt(netMonthly)}/月），房子从"亏钱资产"变"现金流资产"。市场只阴跌，强行卖是锁定亏损，持有等回暖更划算。`;
+      cls='pos';
+    }else if(rentYield>2){
+      big='建议：优先出租，实在不行再考虑割肉';
+      why=`租售比 ${rentYield.toFixed(1)}% 尚可，但月供略高于租金（月净流出 ¥${fmt(Math.abs(netMonthly))}）。先出租减亏，观察市场，不急着贱卖。`;
+      cls='pos';
+    }else{
+      big='建议：出租与持有二选一，割肉是下策';
+      why=`租售比仅 ${rentYield.toFixed(1)}%，租金覆盖不了月供。若不急用钱，持有等回暖；若心理压力大，按市场价出货认亏 ¥${fmt(loss)}万 也是解脱。`;
+      cls='warn';
+    }
+  }
+
+  document.getElementById('out').style.display='block';
+  const vb=document.getElementById('vbig');vb.textContent=big;vb.className='big';
+  vb.style.color = cls==='pos' ? 'var(--green)' : cls==='warn' ? 'var(--amber)' : 'var(--red)';
+  document.getElementById('vwhy').textContent=why;
+
+  const rows=[
+    ['买入单价',`¥${fmt(buyUnit)}/㎡`],
+    ['当前估值',`¥${fmt(curValue)}万`],
+    ['卖出到手（估值-贷款）',`¥${fmt(equity)}万`],
+    ['割肉金额',loss>0?`<span class="neg">-¥${fmt(loss)}万（${lossRate.toFixed(1)}%）</span>`:`<span class="pos">+${-loss}万</span>`],
+    ['年化租售比',`${rentYield.toFixed(1)}%`],
+    ['月净现金流',netMonthly>=0?`<span class="pos">+¥${fmt(netMonthly)}</span>`:`<span class="neg">-¥${fmt(Math.abs(netMonthly))}</span>`],
+    ['年净现金流',annualNet>=0?`<span class="pos">+¥${fmt(annualNet)}</span>`:`<span class="neg">-¥${fmt(Math.abs(annualNet))}</span>`],
+  ];
+  document.getElementById('metrics').innerHTML=rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
+  document.getElementById('refbar').textContent='提示：六盘水 2025 同比仅跌 0.6%~2.3%，属阴跌。亏损主要源于"想卖卖不掉"的流动性，而非暴跌——所以能用"出租"换时间。';
+
+  // 生成文案
+  const doc=
+`【六盘水房产处置方案】
+— 买入总价 ¥${buy}万 / 面积 ${area}㎡ / 买入单价 ¥${fmt(buyUnit)}/㎡
+— 当前估值 ¥${fmt(curValue)}万（参考单价 ¥${cur}/㎡）
+— 剩余贷款 ¥${loan}万，月供 ¥${pay}
+— 预计月租 ¥${rent}，月持有成本 ¥${hold}
+
+【结论】${big}
+${why}
+
+【执行动作】
+1. 若出租：挂小红书/闲鱼/避暑群，文案主打"凉都19℃夏天"，定价覆盖月供优先
+2. 若出货：按同小区真实成交价（非挂牌价）低 3-5% 挂，缩短周期=少付月供
+3. 不急用钱则持有等回暖，市场仅阴跌，强行卖=锁定亏损
+
+（本方案由本地决策器生成，数字以实际为准）`;
+  document.getElementById('doc').value=doc;
+}
+function copyDoc(){const t=document.getElementById('doc');t.select();document.execCommand('copy');
+  event.target.textContent='已复制 ✓';setTimeout(()=>event.target.textContent='复制方案文本',1500);}
+</script>
+</body>
+</html>

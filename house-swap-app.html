@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>以房换房 · 换居</title>
+<style>
+  :root{
+    --bg:#0e1318; --card:#171f29; --card2:#1f2935; --line:#2b3644;
+    --txt:#e6edf3; --sub:#92a0b0; --acc:#4ea1ff; --acc2:#3ddc97;
+    --red:#ff6b6b; --amber:#ffb454;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    line-height:1.55;max-width:480px;margin:0 auto;padding-bottom:64px}
+  header{position:sticky;top:0;background:var(--bg);z-index:10;padding:14px 16px 8px;border-bottom:1px solid var(--line)}
+  header h1{font-size:18px;margin:0;font-weight:800;letter-spacing:.5px}
+  header h1 span{color:var(--acc)}
+  header p{margin:2px 0 0;font-size:11px;color:var(--sub)}
+  .tabs{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;
+    display:flex;background:var(--card);border-top:1px solid var(--line);z-index:20}
+  .tabs div{flex:1;text-align:center;padding:10px 0;font-size:12px;color:var(--sub);cursor:pointer}
+  .tabs div.on{color:var(--acc);font-weight:700}
+  .tabs div .ic{font-size:18px;display:block;margin-bottom:2px}
+  .view{display:none;padding:14px 16px}
+  .view.on{display:block}
+  .filter{display:flex;gap:8px;margin-bottom:12px}
+  .filter select{flex:1;background:var(--card2);border:1px solid var(--line);color:var(--txt);
+    border-radius:9px;padding:9px;font-size:13px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+  .card .top{display:flex;justify-content:space-between;align-items:flex-start}
+  .card .city{font-size:15px;font-weight:700}
+  .card .val{color:var(--acc2);font-weight:800;font-size:16px}
+  .card .meta{font-size:12px;color:var(--sub);margin:6px 0}
+  .card .want{font-size:12px;background:var(--card2);border:1px solid var(--line);border-radius:20px;
+    padding:3px 10px;display:inline-block;color:var(--acc)}
+  .card .desc{font-size:13px;color:var(--txt);margin:8px 0}
+  .btn{width:100%;background:var(--acc);color:#06121f;border:none;border-radius:10px;padding:11px;
+    font-size:14px;font-weight:700;cursor:pointer;margin-top:6px}
+  .btn.ghost{background:transparent;color:var(--acc);border:1px solid var(--acc)}
+  .btn.green{background:var(--acc2);color:#06121f}
+  label{display:block;font-size:12px;color:var(--sub);margin:10px 0 4px}
+  input,select,textarea{width:100%;background:var(--card2);border:1px solid var(--line);color:var(--txt);
+    border-radius:9px;padding:11px;font-size:14px}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--acc)}
+  .calc{background:linear-gradient(135deg,#16324a,#13202e);border:1px solid #2b5b80;border-radius:12px;padding:14px;margin-top:10px}
+  .calc .big{font-size:20px;font-weight:800;color:var(--acc2);text-align:center;margin:8px 0}
+  .calc .flow{font-size:12px;color:var(--sub);text-align:center}
+  .intent{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;background:var(--card2)}
+  .intent .st{font-size:11px;padding:2px 8px;border-radius:10px;float:right}
+  .st.pending{background:#3a2c10;color:var(--amber)}
+  .st.ok{background:#10331f;color:var(--acc2)}
+  .st.no{background:#3a1414;color:var(--red)}
+  .empty{text-align:center;color:var(--sub);font-size:13px;padding:40px 0}
+  .badge{display:inline-block;background:var(--acc);color:#06121f;border-radius:6px;font-size:10px;
+    padding:1px 6px;font-weight:700;margin-left:6px;vertical-align:middle}
+</style>
+</head>
+<body>
+<header>
+  <h1>换<span>居</span> · 以房换房</h1>
+  <p>全球城市以房换房 · 挂出你的房，自动算补差价 · 数据存本地</p>
+</header>
+
+<!-- 房源 -->
+<section class="view on" id="vList">
+  <div class="filter">
+    <select id="fCity"><option value="">我的城市</option></select>
+    <select id="fWant"><option value="">想换去</option></select>
+  </div>
+  <div id="list"></div>
+</section>
+
+<!-- 发布 -->
+<section class="view" id="vPost">
+  <div class="card">
+    <label>所在城市</label><input id="pCity" list="cityList" placeholder="选填或输入，如 东京 / Beijing / 六盘水">
+    <label>小区/地段</label><input id="pCom" placeholder="如 钟山XX小区">
+    <label>建筑面积（㎡）</label><input id="pArea" type="number" placeholder="100">
+    <label>户型</label><input id="pType" placeholder="如 三室两厅">
+    <label>房屋估值（万元）</label><input id="pVal" type="number" placeholder="50">
+    <label>想换去哪个城市</label><input id="pWant" list="cityList" placeholder="选填或输入，如 伦敦 / Sydney / 郑州">
+    <datalist id="cityList"></datalist>
+    <label>补充说明（楼层/装修/通勤等）</label><textarea id="pDesc" placeholder="凉都19℃避暑房，精装…"></textarea>
+    <label>联系微信/电话（选填）</label><input id="pContact" placeholder="仅匹配后对方可见">
+    <button class="btn green" onclick="postHouse()">发布房源</button>
+  </div>
+</section>
+
+<!-- 我的 -->
+<section class="view" id="vMine">
+  <div class="card">
+    <h3 style="margin:0 0 8px;font-size:14px">补差价计算器</h3>
+    <label>我的房估值（万）</label><input id="cMine" type="number" placeholder="50">
+    <label>对方房估值（万）</label><input id="cTheirs" type="number" placeholder="65">
+    <div class="calc">
+      <div class="big" id="cDiff">—</div>
+      <div class="flow" id="cFlow">填入两边估值自动计算</div>
+    </div>
+  </div>
+  <h3 style="font-size:14px;margin:14px 4px 8px">我发布的房</h3>
+  <div id="myHouses"></div>
+  <h3 style="font-size:14px;margin:14px 4px 8px">换房意向</h3>
+  <div id="intents"></div>
+</section>
+
+<div class="tabs">
+  <div class="on" onclick="tab('vList',this)"><span class="ic">🏘️</span>房源</div>
+  <div onclick="tab('vPost',this)"><span class="ic">➕</span>发布</div>
+  <div onclick="tab('vMine',this)"><span class="ic">👤</span>我的</div>
+</div>
+
+<script>
+const KEY='swap_houses_v1', IKEY='swap_intents_v1';
+// 全球城市表：按区域分组，用于筛选下拉与发布表单自动补全
+const GLOBAL_CITIES={
+  '中国大陆':['北京','上海','广州','深圳','杭州','成都','重庆','武汉','南京','西安','天津','苏州','青岛','郑州','洛阳','贵阳','六盘水','毕节','海口','三亚','厦门','长沙','合肥','济南','大连','沈阳','昆明','大理','桂林','南宁','珠海','东莞','佛山','宁波','无锡','福州','南昌','太原','石家庄','兰州','乌鲁木齐','哈尔滨','长春','呼和浩特','温州','烟台','徐州','常州','南通','扬州','绍兴','嘉兴','惠州','中山','肇庆','湛江','汕头','云浮','梅州'],
+  '中国港澳台':['中国香港','中国澳门','中国台北','中国高雄','中国台中'],
+  '亚洲其他':['东京','大阪','京都','名古屋','横滨','首尔','釜山','济州','新加坡','曼谷','清迈','普吉','吉隆坡','槟城','雅加达','巴厘岛','马尼拉','河内','胡志明市','金边','仰光','新德里','孟买','班加罗尔','科伦坡','加德满都','迪拜','阿布扎比','多哈','利雅得','特拉维夫','伊斯坦布尔','德黑兰','阿拉木图','塔什干'],
+  '欧洲':['伦敦','曼彻斯特','爱丁堡','牛津','巴黎','里昂','马赛','尼斯','柏林','慕尼黑','法兰克福','汉堡','科隆','阿姆斯特丹','鹿特丹','布鲁塞尔','苏黎世','日内瓦','维也纳','罗马','米兰','佛罗伦萨','威尼斯','那不勒斯','马德里','巴塞罗那','里斯本','波尔图','哥本哈根','斯德哥尔摩','奥斯陆','赫尔辛基','华沙','布拉格','布达佩斯','雅典','莫斯科','圣彼得堡','都柏林','雷克雅未克'],
+  '北美洲':['纽约','洛杉矶','旧金山','西雅图','芝加哥','波士顿','华盛顿','迈阿密','休斯顿','达拉斯','亚特兰大','圣地亚哥','多伦多','温哥华','蒙特利尔','卡尔加里','渥太华','墨西哥城','瓜达拉哈拉','哈瓦那'],
+  '南美洲':['圣保罗','里约热内卢','布宜诺斯艾利斯','圣地亚哥','利马','波哥大','基多','加拉加斯','蒙得维的亚','圣克鲁斯'],
+  '大洋洲':['悉尼','墨尔本','布里斯班','珀斯','阿德莱德','堪培拉','奥克兰','惠灵顿','基督城','苏瓦'],
+  '非洲':['开罗','亚历山大','内罗毕','开普敦','约翰内斯堡','拉各斯','卡萨布兰卡','亚的斯亚贝巴','达累斯萨拉姆','突尼斯']
+};
+const seed=[
+  {id:'s1',city:'六盘水',com:'钟山区凉都大道',area:98,type:'三室两厅',val:48,want:'河南郑州',desc:'凉都避暑房，精装，近高铁',contact:'wx:demo1',owner:'凉都小王',t:Date.now()-86400000},
+  {id:'s2',city:'贵州毕节',com:'七星关区',area:110,type:'四室两厅',val:55,want:'河南洛阳',desc:'学区房，满五唯一',contact:'wx:demo2',owner:'毕节老李',t:Date.now()-172800000},
+  {id:'s3',city:'河南郑州',com:'金水区',area:89,type:'三室一厅',val:120,want:'贵州六盘水',desc:'想回凉都养老，换避暑房',contact:'wx:demo3',owner:'郑州张姐',t:Date.now()-3600000},
+  {id:'s4',city:'河南洛阳',com:'涧西区',area:95,type:'三室两厅',val:78,want:'贵州贵阳',desc:'工作调动，换贵州',contact:'wx:demo4',owner:'洛阳陈哥',t:Date.now()-7200000},
+  {id:'s5',city:'中国香港',com:'中环·半山',area:45,type:'一室一厅',val:860,want:'东京',desc:'港岛核心，通勤便利，想换亚洲其他城市生活',contact:'wx:hk_amy',owner:'香港Amy',t:Date.now()-5400000},
+  {id:'s6',city:'东京',com:'涩谷区·代代木',area:55,type:'一室一厅',val:420,want:'悉尼',desc:'安静住宅区，近车站，计划移居南半球',contact:'wx:tokyo_ken',owner:'东京Ken',t:Date.now()-7200000},
+  {id:'s7',city:'悉尼',com:'邦迪海滩',area:90,type:'两室一厅',val:530,want:'奥克兰',desc:'海景公寓，步行到海边，想换新西兰慢生活',contact:'wx:syd_lucy',owner:'悉尼Lucy',t:Date.now()-9000000},
+  {id:'s8',city:'伦敦',com:'卡姆登区',area:78,type:'两室一厅',val:690,want:'上海',desc:'创意街区，学区好，想回亚洲发展',contact:'wx:ldn_tom',owner:'伦敦Tom',t:Date.now()-10800000},
+  {id:'s9',city:'上海',com:'静安区·大宁',area:88,type:'两室一厅',val:620,want:'伦敦',desc:'Inner环内品质社区，教育医疗成熟',contact:'wx:sh_zoe',owner:'上海Zoe',t:Date.now()-12600000},
+  {id:'s10',city:'纽约',com:'曼哈顿·切尔西',area:65,type:'一室一厅',val:780,want:'北京',desc:'交通便利，投资自住皆宜，想换北京',contact:'wx:nyc_mike',owner:'纽约Mike',t:Date.now()-14400000},
+  {id:'s11',city:'北京',com:'朝阳区·望京',area:105,type:'三室两厅',val:730,want:'温哥华',desc:'望京核心，国际学校旁，计划移民加拿大',contact:'wx:bj_wang',owner:'北京王先生',t:Date.now()-16200000},
+  {id:'s12',city:'新加坡',com:'乌节路',area:70,type:'两室一厅',val:560,want:'中国香港',desc:'市中心公寓，管理完善，想换港岛生活',contact:'wx:sg_lin',owner:'新加坡Lin',t:Date.now()-18000000},
+  {id:'s13',city:'巴黎',com:'第11区',area:60,type:'一室一厅',val:380,want:'罗马',desc:'文艺街区，近地铁，想换意大利阳光',contact:'wx:paris_claire',owner:'巴黎Claire',t:Date.now()-19800000},
+  {id:'s14',city:'温哥华',com:'西端区',area:110,type:'三室两厅',val:580,want:'中国台北',desc:'近海边与公园，适合家庭，想换台北',contact:'wx:van_ryan',owner:'温哥华Ryan',t:Date.now()-21600000},
+  {id:'s15',city:'奥克兰',com:'中区·Ponsonby',area:130,type:'三室两厅',val:450,want:'墨尔本',desc:'带花园独立屋，想换澳洲大城市',contact:'wx:akl_jane',owner:'奥克兰Jane',t:Date.now()-23400000},
+  {id:'s16',city:'墨尔本',com:'南岸区',area:95,type:'两室一厅',val:410,want:'新加坡',desc:'河畔公寓，咖啡文化浓，想换亚洲',contact:'wx:mel_dave',owner:'墨尔本Dave',t:Date.now()-25200000},
+  {id:'s17',city:'首尔',com:'江南区',area:85,type:'两室一厅',val:470,want:'洛杉矶',desc:'江南学区，生活便利，想换美国西海岸',contact:'wx:seoul_jin',owner:'首尔Jin',t:Date.now()-27000000},
+  {id:'s18',city:'洛杉矶',com:'圣莫尼卡',area:120,type:'三室两厅',val:650,want:'首尔',desc:'近海滩，独栋带车库，想回亚洲',contact:'wx:la_sara',owner:'洛杉矶Sara',t:Date.now()-28800000},
+  {id:'s19',city:'迪拜',com:'市中心·Downtown',area:140,type:'三室两厅',val:520,want:'曼谷',desc:'高楼景观房，免税生活，想换东南亚',contact:'wx:dxb_omar',owner:'迪拜Omar',t:Date.now()-30600000},
+  {id:'s20',city:'曼谷',com:'素坤逸区',area:80,type:'两室一厅',val:210,want:'清迈',desc:'BTS沿线，生活便利，想换清迈慢节奏',contact:'wx:bkk_nok',owner:'曼谷Nok',t:Date.now()-32400000},
+  {id:'s21',city:'清迈',com:'古城·宁曼路',area:100,type:'三室两厅',val:130,want:'六盘水',desc:'古城精致民宿型住宅，想换中国凉都避暑',contact:'wx:cm_ping',owner:'清迈Ping',t:Date.now()-34200000},
+  {id:'s22',city:'柏林',com:'米特区',area:75,type:'两室一厅',val:290,want:'阿姆斯特丹',desc:'老城核心，文化底蕴深，想换荷兰',contact:'wx:berlin_max',owner:'柏林Max',t:Date.now()-36000000}
+];
+// 迁移：保留用户自己发布的房源，补入新的全球种子数据
+function load(){
+  let d=localStorage.getItem(KEY);
+  if(!d){localStorage.setItem(KEY,JSON.stringify(seed));return seed.slice();}
+  const arr=JSON.parse(d);
+  if(!localStorage.getItem('swap_global_v1')){
+    const ids=new Set(arr.map(h=>h.id));
+    seed.forEach(s=>{if(!ids.has(s.id))arr.push(s);});
+    localStorage.setItem('swap_global_v1','1');
+    save(arr);
+  }
+  return arr;
+}
+function save(a){localStorage.setItem(KEY,JSON.stringify(a));}
+function loadI(){return JSON.parse(localStorage.getItem(IKEY)||'[]');}
+function saveI(a){localStorage.setItem(IKEY,JSON.stringify(a));}
+function fillFilters(){
+  const groups=Object.entries(GLOBAL_CITIES);
+  const opts=ph=>'<option value="">'+ph+'</option>'+groups.map(([region,cs])=>
+    `<optgroup label="${region}">`+cs.map(c=>`<option value="${c}">${c}</option>`).join('')+'</optgroup>').join('');
+  fCity.innerHTML=opts('我的城市（全球）');
+  fWant.innerHTML=opts('想换去（全球）');
+  const all=[...new Set(groups.flatMap(([,cs])=>cs))];
+  document.getElementById('cityList').innerHTML=all.map(c=>`<option value="${c}"></option>`).join('');
+}
+function renderList(){
+  let arr=load();
+  const fc=fCity.value, fw=fWant.value;
+  if(fc)arr=arr.filter(h=>h.city===fc);
+  if(fw)arr=arr.filter(h=>h.want===fw);
+  arr.sort((a,b)=>b.t-a.t);
+  list.innerHTML=arr.length?arr.map(h=>`
+    <div class="card">
+      <div class="top"><div class="city">${h.city} · ${h.com}</div><div class="val">¥${h.val}万</div></div>
+      <div class="meta">${h.area}㎡ / ${h.type} · ${timeAgo(h.t)}</div>
+      <div class="want">想换去：${h.want}</div>
+      <div class="desc">${h.desc||''}</div>
+      <button class="btn" onclick="reqSwap('${h.id}')">申请换房</button>
+    </div>`).join(''):'<div class="empty">暂无匹配房源，去发布你的房吧</div>';
+}
+function timeAgo(t){const d=(Date.now()-t)/86400000;if(d<1)return '今天';if(d<2)return '昨天';return Math.floor(d)+'天前';}
+function postHouse(){
+  const h={id:'u'+Date.now(),city:pCity.value.trim(),com:pCom.value.trim(),area:+pArea.value,
+    type:pType.value.trim(),val:+pVal.value,want:pWant.value.trim(),desc:pDesc.value.trim(),
+    contact:pContact.value.trim(),owner:'我',t:Date.now()};
+  if(!h.city||!h.com||!h.val||!h.want){alert('城市/小区/估值/想换去 为必填');return;}
+  const a=load();a.push(h);save(a);fillFilters();renderList();
+  tab('vList',document.querySelector('.tabs div'));
+  alert('发布成功！已出现在房源列表');
+}
+function reqSwap(id){
+  const a=load();const mine=a.find(x=>x.owner==='我');
+  if(!mine){alert('请先在我发布的房里挂出你的房源');tab('vPost',document.querySelector('.tabs div:nth-child(2)'));return;}
+  const theirs=a.find(x=>x.id===id);
+  const diff=Math.abs(mine.val-theirs.val);
+  const pay = mine.val>=theirs.val ? `${mine.city}方收 ${theirs.city}方补 ¥${diff}万` : `${theirs.city}方收 ${mine.city}方补 ¥${diff}万`;
+  const intents=loadI();
+  intents.unshift({id:'i'+Date.now(),from:mine.id,to:id,fromCity:mine.city,toCity:theirs.city,
+    diff,status:'pending',t:Date.now(),pay});
+  saveI(intents);renderMine();
+  alert(`换房意向已发出！\n补差价：¥${diff}万\n${pay}`);
+}
+function renderMine(){
+  const a=load();const mine=a.filter(h=>h.owner==='我');
+  myHouses.innerHTML=mine.length?mine.map(h=>`
+    <div class="card"><div class="top"><div class="city">${h.city} · ${h.com}</div><div class="val">¥${h.val}万</div></div>
+    <div class="meta">${h.area}㎡ / ${h.type}</div><div class="want">想换去：${h.want}</div></div>`).join(''):'<div class="empty">你还没发布房</div>';
+  const intents=loadI();const all=load();
+  intents.sort((x,y)=>y.t-x.t);
+  intents.forEach(it=>{const to=all.find(x=>x.id===it.to);it._toName=to?`${to.city}·${to.com}`:'已下架';});
+  document.getElementById('intents').innerHTML=intents.length?intents.map(it=>`
+    <div class="intent"><span class="st ${it.status}">${it.status==='pending'?'待回应':it.status==='ok'?'已达成':'已拒绝'}</span>
+      <div style="font-size:13px;font-weight:700">与 ${it._toName}</div>
+      <div style="font-size:12px;color:var(--sub);margin:4px 0">补差价 ¥${it.diff}万</div>
+      <div style="font-size:12px;color:var(--acc)">${it.pay}</div>
+      ${it.status==='pending'?`<button class="btn ghost" style="margin-top:8px" onclick="actIntent('${it.id}','ok')">接受</button><button class="btn ghost" style="margin-top:6px" onclick="actIntent('${it.id}','no')">拒绝</button>`:''}
+    </div>`).join(''):'<div class="empty">暂无换房意向</div>';
+}
+function actIntent(id,st){const a=loadI();const it=a.find(x=>x.id===id);if(it)it.status=st;saveI(a);renderMine();}
+function tab(id,el){document.querySelectorAll('.view').forEach(v=>v.classList.remove('on'));
+  document.getElementById(id).classList.add('on');
+  document.querySelectorAll('.tabs div').forEach(t=>t.classList.remove('on'));el.classList.add('on');
+  if(id==='vMine')renderMine();
+}
+cMine.oninput=cTheirs.oninput=()=>{const m=+cMine.value,theirs=+cTheirs.value;
+  if(!m||!theirs){cDiff.textContent='—';cFlow.textContent='填入两边估值自动计算';return;}
+  const d=Math.abs(m-theirs);const low=m>=theirs?'对方':'你';const high=m>=theirs?'你':'对方';
+  cDiff.textContent='补差价 ¥'+d+'万';
+  cFlow.textContent=`${low}估值较低，需向${high}补 ¥${d}万`;};
+fCity.onchange=renderList;fWant.onchange=renderList;
+fillFilters();renderList();
+</script>
+</body>
+</html>
