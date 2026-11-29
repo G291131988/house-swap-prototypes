@@ -54,6 +54,32 @@
   .empty{text-align:center;color:var(--sub);font-size:13px;padding:40px 0}
   .badge{display:inline-block;background:var(--acc);color:#06121f;border-radius:6px;font-size:10px;
     padding:1px 6px;font-weight:700;margin-left:6px;vertical-align:middle}
+  /* 双方聊天会话 */
+  #vChat{position:fixed;inset:0;max-width:480px;margin:0 auto;z-index:40;background:var(--bg);
+    display:none;flex-direction:column;padding:0}
+  #vChat.on{display:flex}
+  .chat-head{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);background:var(--card)}
+  .chat-head .back{color:var(--acc);font-size:13px;cursor:pointer;white-space:nowrap}
+  .chat-head .who{flex:1;font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .chat-head .role{font-size:10px;color:var(--acc);border:1px solid var(--acc);border-radius:12px;padding:3px 8px;cursor:pointer;white-space:nowrap}
+  .pair{display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--card2);border-bottom:1px solid var(--line)}
+  .pair .side{flex:1;min-width:0;font-size:11px;color:var(--sub)}
+  .pair .side b{display:block;color:var(--txt);font-size:12px;margin-bottom:2px}
+  .pair .side em{font-style:normal;color:var(--acc2);font-weight:700}
+  .pair .vs{color:var(--acc);font-size:16px}
+  .diffbar{background:#16324a;border-bottom:1px solid #2b5b80;color:var(--txt);font-size:12px;padding:8px 14px;text-align:center}
+  .diffbar b{color:var(--acc2)}
+  .msgs{flex:1;overflow-y:auto;padding:14px;-webkit-overflow-scrolling:touch}
+  .sys{text-align:center;color:var(--sub);font-size:11px;background:var(--card2);border-radius:10px;
+    padding:6px 10px;margin:10px auto;max-width:86%;line-height:1.6}
+  .bubble{max-width:78%;background:var(--card2);border:1px solid var(--line);border-radius:12px;
+    padding:9px 12px;font-size:13px;margin:10px 0;word-break:break-word}
+  .bubble.mine{margin-left:auto;background:var(--acc);color:#06121f;border-color:var(--acc)}
+  .bubble .who{display:block;font-size:10px;opacity:.7;margin-bottom:3px}
+  .chatbar{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--line);background:var(--card)}
+  .chatbar input{flex:1;min-width:0;padding:9px 11px}
+  .chatbar button{background:var(--acc);color:#06121f;border:none;border-radius:9px;padding:0 16px;
+    font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -110,8 +136,23 @@
   <div onclick="tab('vMine',this)"><span class="ic">👤</span>我的</div>
 </div>
 
+<!-- 双方聊天会话（申请后自动进入） -->
+<section class="view" id="vChat">
+  <div class="chat-head">
+    <div class="back" onclick="closeChat()">‹ 返回</div>
+    <div class="who" id="chatTitle">换房会话</div>
+    <div class="role" id="chatRole" onclick="toggleRole()">我是：我 ↻</div>
+  </div>
+  <div id="chatPair"></div>
+  <div class="msgs" id="chatMsgs"></div>
+  <div class="chatbar">
+    <input id="chatInput" placeholder="输入消息，Enter 发送…" onkeydown="if(event.key==='Enter'){event.preventDefault();sendMsg();}">
+    <button onclick="sendMsg()">发送</button>
+  </div>
+</section>
+
 <script>
-const KEY='swap_houses_v1', IKEY='swap_intents_v1';
+const KEY='swap_houses_v1', IKEY='swap_intents_v1', CKEY='swap_chats_v1';
 // 全球城市表：按区域分组，用于筛选下拉与发布表单自动补全
 const GLOBAL_CITIES={
   '中国大陆':['北京','上海','广州','深圳','杭州','成都','重庆','武汉','南京','西安','天津','苏州','青岛','郑州','洛阳','贵阳','六盘水','毕节','海口','三亚','厦门','长沙','合肥','济南','大连','沈阳','昆明','大理','桂林','南宁','珠海','东莞','佛山','宁波','无锡','福州','南昌','太原','石家庄','兰州','乌鲁木齐','哈尔滨','长春','呼和浩特','温州','烟台','徐州','常州','南通','扬州','绍兴','嘉兴','惠州','中山','肇庆','湛江','汕头','云浮','梅州'],
@@ -203,11 +244,18 @@ function reqSwap(id){
   const theirs=a.find(x=>x.id===id);
   const diff=Math.abs(mine.val-theirs.val);
   const pay = mine.val>=theirs.val ? `${mine.city}方收 ${theirs.city}方补 ¥${diff}万` : `${theirs.city}方收 ${mine.city}方补 ¥${diff}万`;
+  const iid='i'+Date.now(), now=Date.now();
   const intents=loadI();
-  intents.unshift({id:'i'+Date.now(),from:mine.id,to:id,fromCity:mine.city,toCity:theirs.city,
-    diff,status:'pending',t:Date.now(),pay});
-  saveI(intents);renderMine();
-  alert(`换房意向已发出！\n补差价：¥${diff}万\n${pay}`);
+  intents.unshift({id:iid,from:mine.id,to:id,fromCity:mine.city,toCity:theirs.city,
+    diff,status:'pending',t:now,pay});
+  saveI(intents);
+  const chats=loadC();
+  chats.unshift({id:'c'+now,intentId:iid,mine:{...mine},theirs:{...theirs},diff,pay,t:now,msgs:[
+    {from:'sys',text:`换房意向已发出 · 补差价 ¥${diff}万 · ${pay}`,t:now},
+    {from:'sys',text:'原型演示：对方消息为模拟，聊天内容仅保存在你的浏览器',t:now},
+    {from:'them',text:'你好，我收到你的换房申请了（模拟回复）。咱们聊聊两套房子的细节和补差价吧。',t:now+1000}
+  ]});
+  saveC(chats);renderMine();openChat(iid);
 }
 function renderMine(){
   const a=load();const mine=a.filter(h=>h.owner==='我');
@@ -223,9 +271,62 @@ function renderMine(){
       <div style="font-size:12px;color:var(--sub);margin:4px 0">补差价 ¥${it.diff}万</div>
       <div style="font-size:12px;color:var(--acc)">${it.pay}</div>
       ${it.status==='pending'?`<button class="btn ghost" style="margin-top:8px" onclick="actIntent('${it.id}','ok')">接受</button><button class="btn ghost" style="margin-top:6px" onclick="actIntent('${it.id}','no')">拒绝</button>`:''}
+      <button class="btn" style="margin-top:6px" onclick="openChat('${it.id}')">进入聊天</button>
     </div>`).join(''):'<div class="empty">暂无换房意向</div>';
 }
-function actIntent(id,st){const a=loadI();const it=a.find(x=>x.id===id);if(it)it.status=st;saveI(a);renderMine();}
+function actIntent(id,st){
+  const a=loadI();const it=a.find(x=>x.id===id);if(it)it.status=st;saveI(a);renderMine();
+  const chats=loadC();const c=chats.find(x=>x.intentId===id);
+  if(c){c.msgs.push({from:'sys',text:st==='ok'?'双方已达成换房意向，核验与签约请走持牌机构':'对方拒绝了本次换房意向',t:Date.now()});
+    saveC(chats);if(curChatId===c.id)renderChat();}
+}
+// ===== 双方聊天会话 =====
+function loadC(){try{return JSON.parse(localStorage.getItem(CKEY)||'[]');}catch(e){return [];}}
+function saveC(a){localStorage.setItem(CKEY,JSON.stringify(a));}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+let curChatId=null, chatRole='me';
+function openChat(intentId){
+  const chats=loadC();let c=chats.find(x=>x.intentId===intentId);
+  if(!c){
+    const it=loadI().find(x=>x.id===intentId);if(!it){alert('会话不存在');return;}
+    const all=load(),m=all.find(x=>x.id===it.from),t=all.find(x=>x.id===it.to);
+    c={id:'c'+Date.now(),intentId,mine:m?{...m}:{city:it.fromCity},theirs:t?{...t}:{city:it.toCity},
+      diff:it.diff,pay:it.pay,t:it.t||Date.now(),msgs:[
+        {from:'sys',text:`换房意向已发出 · 补差价 ¥${it.diff}万 · ${it.pay||''}`,t:it.t||Date.now()}
+      ]};
+    chats.unshift(c);saveC(chats);
+  }
+  curChatId=c.id;chatRole='me';renderChat();
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('on'));
+  document.querySelectorAll('.tabs div').forEach(t=>t.classList.remove('on'));
+  document.getElementById('vChat').classList.add('on');
+}
+function closeChat(){document.getElementById('vChat').classList.remove('on');tab('vMine',document.querySelector('.tabs div:nth-child(3)'));}
+function toggleRole(){chatRole=chatRole==='me'?'them':'me';renderChat();}
+function curChat(){return loadC().find(x=>x.id===curChatId);}
+function renderChat(){
+  const c=curChat();if(!c)return;
+  const m=c.mine||{},t=c.theirs||{};
+  document.getElementById('chatTitle').textContent=(t.city||'对方')+' · '+(t.com||'房源')+'（'+(t.owner||'对方')+'）';
+  document.getElementById('chatRole').textContent='我是：'+(chatRole==='me'?'我':'对方')+' ↻';
+  document.getElementById('chatPair').innerHTML=`<div class="pair">
+    <div class="side"><b>我的房</b>${esc(m.city||'-')} · ${esc(m.com||'-')}<br><em>¥${m.val||0}万</em> · ${esc(m.area||'-')}㎡ · ${esc(m.type||'-')}</div>
+    <div class="vs">⇄</div>
+    <div class="side"><b>对方的房</b>${esc(t.city||'-')} · ${esc(t.com||'-')}<br><em>¥${t.val||0}万</em> · ${esc(t.area||'-')}㎡ · ${esc(t.type||'-')}</div>
+  </div><div class="diffbar">补差价 <b>¥${c.diff}万</b> · ${esc(c.pay||'')}</div>`;
+  document.getElementById('chatMsgs').innerHTML=(c.msgs||[]).map(x=>{
+    if(x.from==='sys')return `<div class="sys">${esc(x.text)}</div>`;
+    const mine=x.from===chatRole;
+    const name=x.from==='me'?(m.owner||'我'):(t.owner||'对方');
+    return `<div class="bubble${mine?' mine':''}"><span class="who">${esc(name)}</span>${esc(x.text)}</div>`;
+  }).join('');
+  const box=document.getElementById('chatMsgs');setTimeout(()=>{box.scrollTop=box.scrollHeight;},0);
+}
+function sendMsg(){
+  const inp=document.getElementById('chatInput'),text=inp.value.trim();if(!text)return;
+  const chats=loadC(),c=chats.find(x=>x.id===curChatId);if(!c)return;
+  c.msgs.push({from:chatRole,text,t:Date.now()});saveC(chats);inp.value='';renderChat();
+}
 function tab(id,el){document.querySelectorAll('.view').forEach(v=>v.classList.remove('on'));
   document.getElementById(id).classList.add('on');
   document.querySelectorAll('.tabs div').forEach(t=>t.classList.remove('on'));el.classList.add('on');
