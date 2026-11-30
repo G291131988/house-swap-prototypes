@@ -43,14 +43,14 @@
   input,select,textarea{width:100%;background:var(--card2);border:1px solid var(--line);color:var(--txt);
     border-radius:9px;padding:11px;font-size:14px}
   input:focus,select:focus,textarea:focus{outline:none;border-color:var(--acc)}
-  .calc{background:linear-gradient(135deg,#16324a,#13202e);border:1px solid #2b5b80;border-radius:12px;padding:14px;margin-top:10px}
-  .calc .big{font-size:20px;font-weight:800;color:var(--acc2);text-align:center;margin:8px 0}
-  .calc .flow{font-size:12px;color:var(--sub);text-align:center}
-  .intent{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;background:var(--card2)}
-  .intent .st{font-size:11px;padding:2px 8px;border-radius:10px;float:right}
-  .st.pending{background:#3a2c10;color:var(--amber)}
-  .st.ok{background:#10331f;color:var(--acc2)}
-  .st.no{background:#3a1414;color:var(--red)}
+  .photos{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .photos img{width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+  .thumb{width:64px;height:64px;object-fit:cover;border-radius:8px;flex:none;border:1px solid var(--line)}
+  .account{font-size:14px;font-weight:700;margin-top:4px}
+  .hint{font-size:11px;color:var(--sub);margin-top:4px}
+  .chat-item{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--card2);margin-bottom:10px;cursor:pointer}
+  .chat-item .t{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:700}
+  .chat-item .s{font-size:12px;color:var(--sub);margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .empty{text-align:center;color:var(--sub);font-size:13px;padding:40px 0}
   .badge{display:inline-block;background:var(--acc);color:#06121f;border-radius:6px;font-size:10px;
     padding:1px 6px;font-weight:700;margin-left:6px;vertical-align:middle}
@@ -85,7 +85,7 @@
 <body>
 <header>
   <h1>换<span>居</span> · 以房换房</h1>
-  <p>全球城市以房换房 · 挂出你的房，自动算补差价 · 数据存本地</p>
+  <p>全球城市以房换房 · 发布需9张照片 · 每人限3套</p>
 </header>
 
 <!-- 房源 -->
@@ -109,30 +109,37 @@
     <datalist id="cityList"></datalist>
     <label>补充说明（楼层/装修/通勤等）</label><textarea id="pDesc" placeholder="凉都19℃避暑房，精装…"></textarea>
     <label>联系微信/电话（选填）</label><input id="pContact" placeholder="仅匹配后对方可见">
+    <label>房源照片（必传 9 张）</label>
+    <input id="pPhotos" type="file" accept="image/*" multiple onchange="pickPhotos(this.files)">
+    <div class="hint" id="photoCount">已选 0 / 9 张 · 图片会压缩后存本机</div>
+    <div class="photos" id="photoPreview"></div>
+    <div class="hint" id="quotaHint">已发布 0 / 3 套</div>
     <button class="btn green" onclick="postHouse()">发布房源</button>
   </div>
 </section>
 
-<!-- 我的 -->
+<!-- 我的：只展示账号与已发布房源 -->
 <section class="view" id="vMine">
   <div class="card">
-    <h3 style="margin:0 0 8px;font-size:14px">补差价计算器</h3>
-    <label>我的房估值（万）</label><input id="cMine" type="number" placeholder="50">
-    <label>对方房估值（万）</label><input id="cTheirs" type="number" placeholder="65">
-    <div class="calc">
-      <div class="big" id="cDiff">—</div>
-      <div class="flow" id="cFlow">填入两边估值自动计算</div>
-    </div>
+    <h3 style="margin:0;font-size:14px">我的账号</h3>
+    <div class="account" id="acctId">—</div>
+    <div class="hint">账号与数据仅存当前浏览器，换设备或清缓存不保留</div>
   </div>
-  <h3 style="font-size:14px;margin:14px 4px 8px">我发布的房</h3>
+  <h3 style="font-size:14px;margin:14px 4px 8px">我发布的房 <span id="mineCount" class="badge">0/3</span></h3>
   <div id="myHouses"></div>
-  <h3 style="font-size:14px;margin:14px 4px 8px">换房意向</h3>
-  <div id="intents"></div>
+</section>
+
+<!-- 聊天：我发起的会话 -->
+<section class="view" id="vChats">
+  <h3 style="font-size:14px;margin:0 4px 8px">我发起的会话</h3>
+  <div class="hint" style="margin:0 4px 10px">原型未接服务器，记录只保存在当前浏览器</div>
+  <div id="chatList"></div>
 </section>
 
 <div class="tabs">
   <div class="on" onclick="tab('vList',this)"><span class="ic">🏘️</span>房源</div>
   <div onclick="tab('vPost',this)"><span class="ic">➕</span>发布</div>
+  <div onclick="tab('vChats',this)"><span class="ic">💬</span>聊天</div>
   <div onclick="tab('vMine',this)"><span class="ic">👤</span>我的</div>
 </div>
 
@@ -152,7 +159,39 @@
 </section>
 
 <script>
-const KEY='swap_houses_v1', IKEY='swap_intents_v1', CKEY='swap_chats_v1';
+const KEY='swap_houses_v1', IKEY='swap_intents_v1', CKEY='swap_chats_v1', AKEY='swap_account_v1';
+const PHOTO_REQUIRED=9, MAX_HOUSES=3;
+let pendingPhotos=[];
+function acct(){let a=localStorage.getItem(AKEY);if(!a){a='用户'+Math.random().toString(36).slice(2,8).toUpperCase();localStorage.setItem(AKEY,a);}return a;}
+function mineList(){return load().filter(h=>h.owner==='我');}
+function renderQuota(){quotaHint.textContent=`已发布 ${mineList().length} / ${MAX_HOUSES} 套`;}
+function stripPhotos(h){const o={...h};delete o.photos;return o;}
+function compressImg(file){
+  return new Promise((resolve,reject)=>{
+    const fr=new FileReader();
+    fr.onload=()=>{
+      const img=new Image();
+      img.onload=()=>{
+        const max=640,scale=Math.min(1,max/Math.max(img.width,img.height));
+        const cv=document.createElement('canvas');
+        cv.width=Math.max(1,Math.round(img.width*scale));
+        cv.height=Math.max(1,Math.round(img.height*scale));
+        cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+        resolve(cv.toDataURL('image/jpeg',0.6));
+      };
+      img.onerror=reject;img.src=fr.result;
+    };
+    fr.onerror=reject;fr.readAsDataURL(file);
+  });
+}
+async function pickPhotos(files){
+  photoCount.textContent='处理中…';pendingPhotos=[];
+  for(const f of Array.from(files).slice(0,PHOTO_REQUIRED)){
+    try{pendingPhotos.push(await compressImg(f));}catch(e){}
+  }
+  photoCount.textContent=`已选 ${pendingPhotos.length} / ${PHOTO_REQUIRED} 张 · 图片压缩后存本机`;
+  photoPreview.innerHTML=pendingPhotos.map(p=>`<img src="${p}">`).join('');
+}
 // 全球城市表：按区域分组，用于筛选下拉与发布表单自动补全
 const GLOBAL_CITIES={
   '中国大陆':['北京','上海','广州','深圳','杭州','成都','重庆','武汉','南京','西安','天津','苏州','青岛','郑州','洛阳','贵阳','六盘水','毕节','海口','三亚','厦门','长沙','合肥','济南','大连','沈阳','昆明','大理','桂林','南宁','珠海','东莞','佛山','宁波','无锡','福州','南昌','太原','石家庄','兰州','乌鲁木齐','哈尔滨','长春','呼和浩特','温州','烟台','徐州','常州','南通','扬州','绍兴','嘉兴','惠州','中山','肇庆','湛江','汕头','云浮','梅州'],
@@ -224,17 +263,24 @@ function renderList(){
       <div class="top"><div class="city">${h.city} · ${h.com}</div><div class="val">¥${h.val}万</div></div>
       <div class="meta">${h.area}㎡ / ${h.type} · ${timeAgo(h.t)}</div>
       <div class="want">想换去：${h.want}</div>
+      ${h.photos&&h.photos.length?`<div class="photos"><img src="${h.photos[0]}"><span class="hint">${h.photos.length} 张实拍</span></div>`:''}
       <div class="desc">${h.desc||''}</div>
       <button class="btn" onclick="reqSwap('${h.id}')">申请换房</button>
     </div>`).join(''):'<div class="empty">暂无匹配房源，去发布你的房吧</div>';
 }
 function timeAgo(t){const d=(Date.now()-t)/86400000;if(d<1)return '今天';if(d<2)return '昨天';return Math.floor(d)+'天前';}
 function postHouse(){
+  if(mineList().length>=MAX_HOUSES){alert(`免费发布上限 ${MAX_HOUSES} 套房，请先下架一套再发布`);return;}
+  if(pendingPhotos.length!==PHOTO_REQUIRED){alert(`必传 ${PHOTO_REQUIRED} 张房子照片，当前只选了 ${pendingPhotos.length} 张`);return;}
   const h={id:'u'+Date.now(),city:pCity.value.trim(),com:pCom.value.trim(),area:+pArea.value,
     type:pType.value.trim(),val:+pVal.value,want:pWant.value.trim(),desc:pDesc.value.trim(),
-    contact:pContact.value.trim(),owner:'我',t:Date.now()};
+    contact:pContact.value.trim(),owner:'我',t:Date.now(),photos:pendingPhotos.slice()};
   if(!h.city||!h.com||!h.val||!h.want){alert('城市/小区/估值/想换去 为必填');return;}
-  const a=load();a.push(h);save(a);fillFilters();renderList();
+  const a=load();a.push(h);
+  try{save(a);}catch(e){alert('本机存储空间不足（照片太多），请清理浏览器数据后重试');return;}
+  pendingPhotos=[];pPhotos.value='';photoPreview.innerHTML='';
+  photoCount.textContent=`已选 0 / ${PHOTO_REQUIRED} 张 · 图片压缩后存本机`;
+  fillFilters();renderList();renderMine();renderQuota();
   tab('vList',document.querySelector('.tabs div'));
   alert('发布成功！已出现在房源列表');
 }
@@ -250,45 +296,53 @@ function reqSwap(id){
     diff,status:'pending',t:now,pay});
   saveI(intents);
   const chats=loadC();
-  chats.unshift({id:'c'+now,intentId:iid,mine:{...mine},theirs:{...theirs},diff,pay,t:now,msgs:[
+  chats.unshift({id:'c'+now,intentId:iid,mine:stripPhotos(mine),theirs:stripPhotos(theirs),diff,pay,t:now,msgs:[
     {from:'sys',text:`换房意向已发出 · 补差价 ¥${diff}万 · ${pay}`,t:now},
-    {from:'sys',text:'原型演示：对方消息为模拟，聊天内容仅保存在你的浏览器',t:now},
+    {from:'sys',text:'注意：本原型未接服务器，聊天记录只保存在当前浏览器，换设备或清缓存会丢失',t:now},
     {from:'them',text:'你好，我收到你的换房申请了（模拟回复）。咱们聊聊两套房子的细节和补差价吧。',t:now+1000}
   ]});
-  saveC(chats);renderMine();openChat(iid);
+  saveC(chats);renderMine();renderChats();openChat(iid);
 }
 function renderMine(){
-  const a=load();const mine=a.filter(h=>h.owner==='我');
+  const mine=mineList();
+  acctId.textContent=acct();
+  mineCount.textContent=`${mine.length}/${MAX_HOUSES}`;
   myHouses.innerHTML=mine.length?mine.map(h=>`
-    <div class="card"><div class="top"><div class="city">${h.city} · ${h.com}</div><div class="val">¥${h.val}万</div></div>
-    <div class="meta">${h.area}㎡ / ${h.type}</div><div class="want">想换去：${h.want}</div></div>`).join(''):'<div class="empty">你还没发布房</div>';
-  const intents=loadI();const all=load();
-  intents.sort((x,y)=>y.t-x.t);
-  intents.forEach(it=>{const to=all.find(x=>x.id===it.to);it._toName=to?`${to.city}·${to.com}`:'已下架';});
-  document.getElementById('intents').innerHTML=intents.length?intents.map(it=>`
-    <div class="intent"><span class="st ${it.status}">${it.status==='pending'?'待回应':it.status==='ok'?'已达成':'已拒绝'}</span>
-      <div style="font-size:13px;font-weight:700">与 ${it._toName}</div>
-      <div style="font-size:12px;color:var(--sub);margin:4px 0">补差价 ¥${it.diff}万</div>
-      <div style="font-size:12px;color:var(--acc)">${it.pay}</div>
-      ${it.status==='pending'?`<button class="btn ghost" style="margin-top:8px" onclick="actIntent('${it.id}','ok')">接受</button><button class="btn ghost" style="margin-top:6px" onclick="actIntent('${it.id}','no')">拒绝</button>`:''}
-      <button class="btn" style="margin-top:6px" onclick="openChat('${it.id}')">进入聊天</button>
-    </div>`).join(''):'<div class="empty">暂无换房意向</div>';
+    <div class="card" style="display:flex;gap:10px;align-items:flex-start">
+      ${h.photos&&h.photos[0]?`<img class="thumb" src="${h.photos[0]}">`:'<div class="thumb" style="display:grid;place-items:center;font-size:10px;color:var(--sub)">无图</div>'}
+      <div style="flex:1;min-width:0">
+        <div class="city" style="font-size:14px">${esc(h.city)} · ${esc(h.com)}</div>
+        <div class="meta">${esc(h.area)}㎡ / ${esc(h.type)} · ¥${h.val}万</div>
+        <div class="want">想换去：${esc(h.want)}</div>
+        <button class="btn ghost" style="margin-top:8px;padding:6px" onclick="removeHouse('${h.id}')">下架</button>
+      </div>
+    </div>`).join(''):'<div class="empty">你还没发布房</div>';
 }
-function actIntent(id,st){
-  const a=loadI();const it=a.find(x=>x.id===id);if(it)it.status=st;saveI(a);renderMine();
-  const chats=loadC();const c=chats.find(x=>x.intentId===id);
-  if(c){c.msgs.push({from:'sys',text:st==='ok'?'双方已达成换房意向，核验与签约请走持牌机构':'对方拒绝了本次换房意向',t:Date.now()});
-    saveC(chats);if(curChatId===c.id)renderChat();}
+function removeHouse(id){
+  if(!confirm('确定下架这套房源？此操作不可撤销'))return;
+  save(load().filter(h=>h.id!==id));renderMine();renderList();renderQuota();
+}
+// ===== 聊天列表（我发起的会话） =====
+function renderChats(){
+  const chats=loadC();
+  chatList.innerHTML=chats.length?chats.map(c=>{
+    const t=c.theirs||{},last=(c.msgs||[]).slice(-1)[0];
+    return `<div class="chat-item" onclick="openChat('${c.id}')">
+      <div class="t"><span>${esc(t.city||'对方')} · ${esc(t.com||'房源')}</span><span style="font-size:10px;color:var(--sub)">${timeAgo(c.t||Date.now())}</span></div>
+      <div class="s">${esc(last?last.text:'暂无消息')}</div>
+      <div class="s" style="color:var(--acc2)">补差价 ¥${c.diff}万</div>
+    </div>`;
+  }).join(''):'<div class="empty">还没有会话，去房源页申请换房吧</div>';
 }
 // ===== 双方聊天会话 =====
 function loadC(){try{return JSON.parse(localStorage.getItem(CKEY)||'[]');}catch(e){return [];}}
 function saveC(a){localStorage.setItem(CKEY,JSON.stringify(a));}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 let curChatId=null, chatRole='me';
-function openChat(intentId){
-  const chats=loadC();let c=chats.find(x=>x.intentId===intentId);
+function openChat(key){
+  const chats=loadC();let c=chats.find(x=>x.id===key||x.intentId===key);
   if(!c){
-    const it=loadI().find(x=>x.id===intentId);if(!it){alert('会话不存在');return;}
+    const it=loadI().find(x=>x.id===key);if(!it){alert('会话不存在');return;}
     const all=load(),m=all.find(x=>x.id===it.from),t=all.find(x=>x.id===it.to);
     c={id:'c'+Date.now(),intentId,mine:m?{...m}:{city:it.fromCity},theirs:t?{...t}:{city:it.toCity},
       diff:it.diff,pay:it.pay,t:it.t||Date.now(),msgs:[
@@ -301,7 +355,7 @@ function openChat(intentId){
   document.querySelectorAll('.tabs div').forEach(t=>t.classList.remove('on'));
   document.getElementById('vChat').classList.add('on');
 }
-function closeChat(){document.getElementById('vChat').classList.remove('on');tab('vMine',document.querySelector('.tabs div:nth-child(3)'));}
+function closeChat(){document.getElementById('vChat').classList.remove('on');tab('vChats',document.querySelector('.tabs div:nth-child(3)'));}
 function toggleRole(){chatRole=chatRole==='me'?'them':'me';renderChat();}
 function curChat(){return loadC().find(x=>x.id===curChatId);}
 function renderChat(){
@@ -331,14 +385,10 @@ function tab(id,el){document.querySelectorAll('.view').forEach(v=>v.classList.re
   document.getElementById(id).classList.add('on');
   document.querySelectorAll('.tabs div').forEach(t=>t.classList.remove('on'));el.classList.add('on');
   if(id==='vMine')renderMine();
+  if(id==='vChats')renderChats();
 }
-cMine.oninput=cTheirs.oninput=()=>{const m=+cMine.value,theirs=+cTheirs.value;
-  if(!m||!theirs){cDiff.textContent='—';cFlow.textContent='填入两边估值自动计算';return;}
-  const d=Math.abs(m-theirs);const low=m>=theirs?'对方':'你';const high=m>=theirs?'你':'对方';
-  cDiff.textContent='补差价 ¥'+d+'万';
-  cFlow.textContent=`${low}估值较低，需向${high}补 ¥${d}万`;};
 fCity.onchange=renderList;fWant.onchange=renderList;
-fillFilters();renderList();
+fillFilters();renderList();renderMine();renderChats();renderQuota();
 </script>
 </body>
 </html>
